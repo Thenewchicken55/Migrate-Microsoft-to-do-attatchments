@@ -47,12 +47,14 @@ resumes.
 
 ### The three server limits worth knowing
 
-- **120 uploads an hour per account.** The server refuses an upload over that with
-  `429 rate_limited` and hangs up *before* reading the file body, so a client halfway
-  through a 6 MB photo sees a dropped connection instead of the error. The uploader
-  probes `GET /api/v1/me` when a send dies and stops cleanly if the server is still
-  answering. `scripts/upload_until_done.sh` loops the uploader and sleeps through each
-  hour until every file is attached.
+- **120 uploads an hour per account.** The window opens with the first upload and
+  lasts an hour, and every attempt counts toward it, refused ones included. The server
+  refuses an upload over the limit with `429 rate_limited` and hangs up *before*
+  reading the file body, so a client halfway through a 6 MB photo sees a dropped
+  connection instead of the error. The uploader probes `GET /api/v1/me` when a send
+  dies and stops cleanly if the server is still answering.
+  `scripts/upload_until_done.sh` loops the uploader and sleeps through each hour until
+  every file is attached.
 - **A per-file size limit** (25 MB unless the server owner changes it) and **a total
   per account** (1 GB unless changed; `0` means unlimited) in
   **Settings → Server → Attachments**. A run drops the largest files first when the
