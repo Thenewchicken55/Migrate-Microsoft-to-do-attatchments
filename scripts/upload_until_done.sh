@@ -31,9 +31,9 @@ while :; do
     break
   fi
   if [ "$after" -eq "$before" ]; then
-    echo "== nothing went up this pass; waiting 10 minutes for the hourly limit"
+    echo "== nothing went up this pass; waiting 5 minutes for the hourly limit"
   else
-    echo "== $((before - after)) uploaded; waiting 10 minutes"
+    echo "== $((before - after)) uploaded; waiting 5 minutes"
   fi
-  sleep 600
+  sleep 300
 done
