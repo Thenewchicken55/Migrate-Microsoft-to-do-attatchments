@@ -43,7 +43,7 @@ class Api:
         self.base = base.rstrip("/")
         self.token = token
 
-    def request(self, method, path, body=None, headers=None, tries=4):
+    def request(self, method, path, body=None, headers=None, tries=4, timeout=120):
         url = self.base + path
         hdrs = {"Authorization": f"Bearer {self.token}", "Accept": "application/json"}
         hdrs.update(headers or {})
@@ -54,7 +54,7 @@ class Api:
         for attempt in range(tries):
             req = urllib.request.Request(url, data=data, headers=hdrs, method=method)
             try:
-                with urllib.request.urlopen(req, timeout=300) as r:
+                with urllib.request.urlopen(req, timeout=timeout) as r:
                     raw = r.read()
                     payload = json.loads(raw) if raw else {}
                     return r.status, payload, dict(r.headers)
@@ -95,7 +95,7 @@ class Api:
                 "Content-Type": f"multipart/form-data; boundary={boundary}",
                 "Idempotency-Key": key,
             },
-            tries=3,
+            tries=2,
         )
 
 
@@ -307,6 +307,7 @@ def main(argv):
             break
 
         sent_name = ascii_filename(f["name"])
+        log(f"  [{i}/{len(planned)}] {entry['list_name']} / {entry['title'][:40]}: {f['name']}")
         ik = hashlib.sha256(key.encode()).hexdigest()
         ctype = f.get("content_type") or mimetypes.guess_type(f["name"])[0] or "application/octet-stream"
         status = None
@@ -355,7 +356,6 @@ def main(argv):
             progress["done"][key] = {"task_id": task["id"], "name": f["name"], "size": f["size"]}
             progress["failed"].pop(key, None)
             save_progress(progress)
-            log(f"  [{i}/{len(planned)}] {entry['list_name']} / {entry['title'][:40]}: {f['name']}")
             continue
 
         code = payload.get("error") or ""
