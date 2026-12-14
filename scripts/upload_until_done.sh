@@ -24,7 +24,14 @@ EOF
 while :; do
   before=$(remaining)
   echo "== $(date '+%H:%M') $before file(s) left"
-  python3 scripts/upload_to_opentodo.py
+  pass=$(mktemp)
+  python3 scripts/upload_to_opentodo.py 2>&1 | tee "$pass"
+  if grep -q "Everything in the manifest is on the server." "$pass"; then
+    rm -f "$pass"
+    echo "== done: every file is on its task"
+    break
+  fi
+  rm -f "$pass"
   after=$(remaining)
   if [ "$after" -eq 0 ]; then
     echo "== done: every file is on its task"
