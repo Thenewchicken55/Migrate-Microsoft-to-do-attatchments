@@ -13,6 +13,7 @@ runs: progress is kept in attachments/upload-progress.json and a rerun continues
 where the last one stopped.
 """
 
+import collections
 import hashlib
 import json
 import mimetypes
@@ -210,19 +211,13 @@ def main(argv):
 
     cache = {}
 
-    def existing(task_id):
+    def held(task_id):
+        """How many attachments of each digest the task already carries."""
         if task_id not in cache:
             status, payload, _ = call(api.get, f"/api/v1/tasks/{task_id}/attachments")
-            cache[task_id] = (payload.get("attachments") or []) if status == 200 else []
+            atts = (payload.get("attachments") or []) if status == 200 else []
+            cache[task_id] = collections.Counter(a.get("sha256") for a in atts)
         return cache[task_id]
-
-    def on_server(task, f):
-        for a in existing(task["id"]):
-            if a.get("sha256") == f["sha256"]:
-                return True
-            if a.get("name") == f["name"] and a.get("size") == f["size"]:
-                return True
-        return False
 
     progress = load_progress()
     planned, missing, too_big, already = [], [], [], []
@@ -232,14 +227,19 @@ def main(argv):
             if entry.get("files"):
                 missing.append(entry)
             continue
+        seen = collections.Counter()
         for f in entry.get("files", []):
-            key = f"{task['id']}|{f['sha256']}"
+            # A task may hold the same file twice (Microsoft To Do allows it), so the
+            # key of each repeat carries its place in the run of identical digests.
+            seen[f["sha256"]] += 1
+            nth = seen[f["sha256"]]
+            key = f"{task['id']}|{f['sha256']}" + (f"|{nth}" if nth > 1 else "")
             if key in progress["done"]:
                 continue
             if max_file and f["size"] > max_file:
                 too_big.append((entry, f))
                 continue
-            if on_server(task, f):
+            if held(task["id"])[f["sha256"]] >= nth:
                 already.append((entry, f))
                 continue
             planned.append((entry, task, f, key))
